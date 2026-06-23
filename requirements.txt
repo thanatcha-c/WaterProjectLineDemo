@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+pydantic-settings
+line-bot-sdk
+apscheduler
+matplotlib
+opencv-python-headless
+numpy
+kornia
+transformers
+Pillow
+albumentations
+scikit-image
+scipy
