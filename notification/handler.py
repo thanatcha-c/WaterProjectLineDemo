@@ -58,6 +58,18 @@ def handle_image_message(event):
         img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         if img is None:
             raise ValueError("imdecode returned None")
+
+        # Resize to match reference image size used for calibration
+        from water_pipeline.config import REF_PATH
+        ref = cv2.imread(REF_PATH)
+        if ref is not None:
+            target_h, target_w = ref.shape[:2]
+            if img.shape[:2] != (target_h, target_w):
+                print(f"[IMAGE] Resizing {img.shape[:2]} → ({target_h}, {target_w})")
+                img = cv2.resize(img, (target_w, target_h))
+        else:
+            print("[IMAGE] Warning: could not load REF_PATH for size reference")
+
     except Exception as e:
         reply_text(event.reply_token, f"Invalid image: {e}")
         return

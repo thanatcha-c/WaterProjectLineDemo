@@ -5,12 +5,12 @@ Usage:
     python scripts/setup.py
 
 Steps:
-  1. Check Python version (3.10–3.12 required)
+  1. Check Python version (3.10-3.12 required)
   2. Create virtual environment if not exists
   3. Install pip dependencies from requirements.txt
   4. Prompt for PyTorch CUDA version and install
-  5. Download LoFTR weights (tries multiple methods if SSL fails)
-  6. Copy .env.example → .env and prompt for credentials
+  5. Download LoFTR weights
+  6. Copy .env.example -> .env and prompt for credentials
   7. Create required directories
   8. Run final verification (scripts/check_install.py)
 """
@@ -29,20 +29,14 @@ CKPT_PATH = os.path.join(
 )
 LOFTR_URL = "http://cmp.felk.cvut.cz/~mishkdmy/models/loftr_outdoor.ckpt"
 
-GREEN  = "\033[92m"
-RED    = "\033[91m"
-YELLOW = "\033[93m"
-BOLD   = "\033[1m"
-RESET  = "\033[0m"
 
-
-def ok(msg):     print(f"  {GREEN}✅ {msg}{RESET}")
-def err(msg):    print(f"  {RED}❌ {msg}{RESET}")
-def warn(msg):   print(f"  {YELLOW}⚠️  {msg}{RESET}")
-def info(msg):   print(f"     {msg}")
-def header(msg): print(f"\n{BOLD}{'─'*52}\n  {msg}\n{'─'*52}{RESET}")
+def ok(msg):     print(f"  [OK] {msg}")
+def err(msg):    print(f"  [ERROR] {msg}")
+def warn(msg):   print(f"  [WARN] {msg}")
+def info(msg):   print(f"         {msg}")
+def header(msg): print(f"\n{msg}")
 def ask(prompt, default=""):
-    val = input(f"{YELLOW}  → {prompt}{f'  [{default}]' if default else ''}: {RESET}").strip()
+    val = input(f"  {prompt}{f'  [{default}]' if default else ''}: ").strip()
     return val or default
 
 
@@ -53,32 +47,29 @@ def run(cmd, check=True):
     return result.stdout.strip()
 
 
-# installation step
-
 def step_python():
-    header("Step 1 — Python Version")
+    header("Python Version")
     v = sys.version_info
     if v.major == 3 and 10 <= v.minor <= 12:
         ok(f"Python {v.major}.{v.minor}.{v.micro}")
     else:
-        err(f"Python {v.major}.{v.minor} — required: 3.10–3.12")
+        err(f"Python {v.major}.{v.minor} — required: 3.10-3.12")
         sys.exit(1)
 
 
 def step_venv():
-    header("Step 2 — Virtual Environment")
+    header("Virtual Environment")
     if os.path.exists(VENV_DIR):
-        # Check if we are running inside venv
         if sys.prefix != sys.base_prefix:
-            ok("Running inside venv — continuing")
+            ok("Running inside venv")
             return
         else:
             warn("venv/ exists but is not activated")
             info("Run the following then re-run this script:")
             if sys.platform == "win32":
-                info(f"{BOLD}  venv\\Scripts\\activate{RESET}")
+                info("venv\\Scripts\\activate")
             else:
-                info(f"{BOLD}  source venv/bin/activate{RESET}")
+                info("source venv/bin/activate")
             sys.exit(0)
 
     print("  Creating virtual environment...")
@@ -86,14 +77,14 @@ def step_venv():
     ok("venv/ created")
     warn("Activate the virtual environment then re-run this script:")
     if sys.platform == "win32":
-        info(f"{BOLD}  venv\\Scripts\\activate{RESET}")
+        info("venv\\Scripts\\activate")
     else:
-        info(f"{BOLD}  source venv/bin/activate{RESET}")
+        info("source venv/bin/activate")
     sys.exit(0)
 
 
 def step_pip():
-    header("Step 3 — Install Dependencies")
+    header("Install Dependencies")
     if not os.path.exists("requirements.txt"):
         err("requirements.txt not found — are you in the project root?")
         sys.exit(1)
@@ -108,9 +99,7 @@ def step_pip():
 
 
 def step_torch():
-    header("Step 4 — PyTorch Installation")
-
-    # Already installed?
+    header("PyTorch Installation")
     try:
         import torch
         ok(f"PyTorch already installed — {torch.__version__}")
@@ -121,9 +110,9 @@ def step_torch():
         pass
 
     print("  Select your setup:")
-    print("    1) CUDA 12.6  (NVIDIA GPU — recommended)")
+    print("    1) CUDA 12.6  (NVIDIA GPU)")
     print("    2) CUDA 11.8  (NVIDIA GPU — older drivers)")
-    print("    3) CPU only   (no GPU / VRAM < 4 GB)")
+    print("    3) CPU only")
     choice = ask("Enter 1, 2, or 3", "1")
 
     urls = {
@@ -132,7 +121,7 @@ def step_torch():
         "3": "https://download.pytorch.org/whl/cpu",
     }
     url = urls.get(choice, urls["3"])
-    print(f"  Installing PyTorch (this may take a few minutes)...")
+    print("  Installing PyTorch (this may take a few minutes)...")
     try:
         run(f'"{sys.executable}" -m pip install torch torchvision --index-url {url} -q')
         ok("PyTorch installed")
@@ -142,7 +131,7 @@ def step_torch():
 
 
 def step_loftr():
-    header("Step 5 — LoFTR Model Weights")
+    header("LoFTR Model Weights")
 
     if os.path.exists(CKPT_PATH):
         size = os.path.getsize(CKPT_PATH) / 1024 / 1024
@@ -150,7 +139,7 @@ def step_loftr():
         return
 
     os.makedirs(os.path.dirname(CKPT_PATH), exist_ok=True)
-    print(f"  Downloading LoFTR weights (~150 MB)...")
+    print(f"  Downloading LoFTR weights (~150 MB)")
     print(f"  URL : {LOFTR_URL}")
     print(f"  Save: {CKPT_PATH}")
 
@@ -160,26 +149,18 @@ def step_loftr():
         ok(f"Downloaded ({size:.1f} MB)")
         return
     except Exception as e:
-        # Clean up incomplete file if any
         if os.path.exists(CKPT_PATH):
             os.remove(CKPT_PATH)
         warn(f"Automatic download failed: {e}")
 
-    # Download failed — show instructions and continue without blocking
     err("Could not download automatically. Please download manually:")
-    info("")
-    info(f"  1. Open this URL in a browser:")
-    info(f"     {LOFTR_URL}")
-    info(f"  2. Save the file to:")
-    info(f"     {CKPT_PATH}")
-    info("")
-    info("  Setup will continue — the system will not work until")
-    info("  loftr_outdoor.ckpt is placed at the path above.")
-    info("")
+    info(f"1. Open in browser: {LOFTR_URL}")
+    info(f"2. Save to: {CKPT_PATH}")
+    info("Setup will continue — system will not work until file is placed above.")
 
 
 def step_env():
-    header("Step 6 — Environment Configuration (.env)")
+    header("Environment Configuration")
 
     if os.path.exists(".env"):
         ok(".env already exists — skipping")
@@ -190,7 +171,7 @@ def step_env():
         return
 
     shutil.copy(".env.example", ".env")
-    print("  Please enter your LINE credentials:\n")
+    print("  Enter your LINE credentials:\n")
 
     values = {
         "LINE_CHANNEL_ACCESS_TOKEN": ask("LINE Channel Access Token"),
@@ -221,38 +202,30 @@ def step_env():
 
 
 def step_dirs():
-    header("Step 7 — Create Required Directories")
+    header("Create Required Directories")
     for d in ["simulated_stream", "scripts"]:
         os.makedirs(d, exist_ok=True)
         ok(f"{d}/")
 
 
 def step_verify():
-    header("Step 8 — Final Verification")
+    header("Final Verification")
     check_script = os.path.join("scripts", "check_install.py")
     if os.path.exists(check_script):
         subprocess.run([sys.executable, check_script])
     else:
         warn("check_install.py not found — skipping verification")
 
-    print(f"\n{BOLD}{'='*52}")
-    print("  Setup complete! Next steps:")
-    print(f"{'='*52}{RESET}")
-    print("  1. Add test images to simulated_stream/")
-    print("  2. Start ngrok:          ngrok http 8000")
-    print("  3. Update PUBLIC_BASE_URL in .env with ngrok URL")
-    print("  4. Set ngrok URL as LINE Webhook URL")
-    print("  5. Run server:           uvicorn main:app --port 8000")
+    print("\nSetup complete. Next steps:")
+    print("  1. Start ngrok:   ngrok http 8000")
+    print("  2. Update PUBLIC_BASE_URL in .env with ngrok URL")
+    print("  3. Set ngrok URL as LINE Webhook URL")
+    print("  4. Run server:    uvicorn main:app --port 8000")
     print()
 
 
-
-# Main
-
 def main():
-    print(f"\n{BOLD}{'='*52}")
-    print("  Water Level Monitoring System — Setup")
-    print(f"{'='*52}{RESET}")
+    print("\nWater Level Monitoring System — Setup\n")
 
     step_python()
     step_venv()
