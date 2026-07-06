@@ -7,7 +7,7 @@ matplotlib
 opencv-python-headless
 numpy
 kornia
-transformers
+transformers==4.26.0
 Pillow
 albumentations
 scikit-image
